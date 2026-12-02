@@ -9,6 +9,11 @@ set -eu
 NATS_URL="${NATS_URL:-nats://eventbus-default-js-svc.service-claude-worker.svc:4222}"
 TASK_STREAM="${TASK_STREAM:-default}"
 TASK_CONSUMER="${TASK_CONSUMER:-claude-worker}"
+# How to call the worker: a comment starting with TRIGGER_COMMAND, or containing BOT_MENTION,
+# or the label TRIGGER_LABEL added to an issue or a PR.
+TRIGGER_COMMAND="${TRIGGER_COMMAND:-/claude}"
+BOT_MENTION="${BOT_MENTION:-@klaude}"
+TRIGGER_LABEL="${TRIGGER_LABEL:-claude}"
 # EventBus TLS (own CA) and user, mounted from the Argo Events secrets.
 creds=$(cat /etc/nats-client/client-auth 2>/dev/null || true)
 NATS_USER=$(printf '%s\n' "$creds" | sed -n 's/^username: //p')
@@ -37,22 +42,39 @@ fi
 payload=$(printf '%s' "$event" | jq -r '.data_base64 // empty' | base64 -d 2>/dev/null || true)
 [ -n "$payload" ] || payload="$event"
 
+# Which GitHub event this is (Argo keeps the original headers).
+gh_event=$(printf '%s' "$payload" | jq -r '.headers["X-Github-Event"][0] // ""')
 action=$(printf '%s' "$payload" | jq -r '.body.action // ""')
 sender=$(printf '%s' "$payload" | jq -r '.body.sender.type // ""')
-request=$(printf '%s' "$payload" | jq -r '.body.comment.body // ""')
+repo=$(printf '%s' "$payload" | jq -r '.body.repository.full_name // ""')
+number=$(printf '%s' "$payload" | jq -r '.body.issue.number // .body.pull_request.number // ""')
+author=$(printf '%s' "$payload" | jq -r '.body.sender.login // ""')
 
-if [ "$action" != "created" ] || [ "$sender" != "User" ]; then
-  echo "not a human comment ($action, $sender), ignored"
-  exit 0
+if [ "$sender" != "User" ]; then
+  echo "sender is not a human ($sender), ignored"; exit 0
 fi
-case "$request" in
-  /claude*) ;;
-  *) echo "not a /claude command, ignored"; exit 0 ;;
-esac
 
-repo=$(printf '%s' "$payload" | jq -r '.body.repository.full_name')
-number=$(printf '%s' "$payload" | jq -r '.body.issue.number')
-author=$(printf '%s' "$payload" | jq -r '.body.comment.user.login')
+request=""
+case "$gh_event" in
+  issue_comment|pull_request_review_comment)
+    # A new comment that calls the worker: /claude at the start, or the mention.
+    [ "$action" = "created" ] || { echo "comment $action, ignored"; exit 0; }
+    text=$(printf '%s' "$payload" | jq -r '.body.comment.body // ""')
+    case "$text" in
+      "$TRIGGER_COMMAND"*|*"$BOT_MENTION"*) request="$text" ;;
+      *) echo "no trigger in comment, ignored"; exit 0 ;;
+    esac
+    ;;
+  issues|pull_request)
+    # A label added to an issue or a PR: the label is the trigger, the body is the request.
+    [ "$action" = "labeled" ] || { echo "$gh_event $action, ignored"; exit 0; }
+    label=$(printf '%s' "$payload" | jq -r '.body.label.name // ""')
+    [ "$label" = "$TRIGGER_LABEL" ] || { echo "label '$label' is not the trigger, ignored"; exit 0; }
+    request=$(printf '%s' "$payload" | jq -r '(.body.issue // .body.pull_request) | "\(.title)\n\n\(.body // "")"')
+    ;;
+  *)
+    echo "event '$gh_event' not handled, ignored"; exit 0 ;;
+esac
 
 work="$HOME/work/$repo"
 rm -rf "$work"
