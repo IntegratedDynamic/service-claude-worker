@@ -1,0 +1,30 @@
+# The kagent namespace reads its OpenRouter key through its own SecretStore: it logs in to
+# OpenBao with its ServiceAccount and the role `kagent` (infra: 11-secrets/openbao/managed),
+# which reads kv/apps/kagent/openrouter only.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-kagent
+  namespace: kagent
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: openbao-app
+  namespace: kagent
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  provider:
+    vault:
+      server: http://openbao.openbao.svc:8200
+      path: kv
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: kagent
+          serviceAccountRef:
+            name: eso-kagent
