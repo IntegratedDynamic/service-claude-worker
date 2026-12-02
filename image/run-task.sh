@@ -133,6 +133,11 @@ else
 fi
 prompt=$(printf 'Task requested by @%s on %s #%s (%s).\n\n%s\n\nRequest (the trigger word is part of the comment, ignore it):\n%s\n\nContext:\n%s\n\nAnswer with the result in plain text.' "$author" "$repo" "$number" "$kind" "$guide" "$request" "$context")
 
+# gh (and any git call through the App helper) authenticates with an installation token,
+# valid about an hour, which covers one task. Only the claude process and its tools get it.
+GH_TOKEN=$(node /usr/local/bin/gh-app-token.js)
+export GH_TOKEN
+
 set +e
 out=$(cd "$work" && claude -p "$prompt" --output-format text 2>/dev/null)
 rc=$?
