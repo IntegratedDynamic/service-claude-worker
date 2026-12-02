@@ -23,10 +23,6 @@ spec:
             fields:
               - name: sender_type
                 path: body.sender.type
-          - expr: {{ printf "comment[0:%d] == %q" (len .Values.command) .Values.command }}
-            fields:
-              - name: comment
-                path: body.comment.body
   triggers:
     - template:
         name: publish-task
