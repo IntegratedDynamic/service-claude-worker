@@ -9,10 +9,10 @@ set -eu
 NATS_URL="${NATS_URL:-nats://eventbus-default-js-svc.service-claude-worker.svc:4222}"
 TASK_STREAM="${TASK_STREAM:-default}"
 TASK_CONSUMER="${TASK_CONSUMER:-claude-worker}"
-# How to call the worker: a comment starting with TRIGGER_COMMAND, or containing BOT_MENTION,
-# or the label TRIGGER_LABEL added to an issue or a PR.
+# How to call the worker: a comment starting with TRIGGER_COMMAND, or the label
+# TRIGGER_LABEL on an issue or a PR. No @mention: "@klaude" is a real GitHub account
+# for someone else, and mentioning it notifies them.
 TRIGGER_COMMAND="${TRIGGER_COMMAND:-/klaude}"
-BOT_MENTION="${BOT_MENTION:-@klaude}"
 TRIGGER_LABEL="${TRIGGER_LABEL:-klaude}"
 # EventBus TLS (own CA) and user, mounted from the Argo Events secrets.
 creds=$(cat /etc/nats-client/client-auth 2>/dev/null || true)
@@ -61,7 +61,7 @@ case "$gh_event" in
     [ "$action" = "created" ] || { echo "comment $action, ignored"; exit 0; }
     text=$(printf '%s' "$payload" | jq -r '.body.comment.body // ""')
     case "$text" in
-      "$TRIGGER_COMMAND"*|*"$BOT_MENTION"*) request="$text" ;;
+      "$TRIGGER_COMMAND"*) request="$text" ;;
       *) echo "no trigger in comment, ignored"; exit 0 ;;
     esac
     ;;
