@@ -1,0 +1,62 @@
+# One headless Claude Job per pending task. KEDA counts the lag of the consumer
+# claude-worker and scales from 0 (no pod, no cost) up to maxReplicaCount.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: claude-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  jobTargetRef:
+    backoffLimit: 0
+    activeDeadlineSeconds: 1800
+    template:
+      spec:
+        restartPolicy: Never
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: worker
+            image: {{ .Values.worker.image | quote }}
+            imagePullPolicy: Always
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            env:
+              - name: NATS_URL
+                value: {{ .Values.nats.url | quote }}
+              - name: TASK_STREAM
+                value: CLAUDE_TASKS
+              - name: TASK_CONSUMER
+                value: claude-worker
+            envFrom:
+              # Claude login (setup-token, issue #4). Optional until it is set.
+              - secretRef:
+                  name: {{ .Values.claude.secretName }}
+                  optional: true
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+  pollingInterval: 15
+  minReplicaCount: 0
+  maxReplicaCount: {{ .Values.maxReplicaCount }}
+  successfulJobsHistoryLimit: 0
+  failedJobsHistoryLimit: 5
+  triggers:
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: {{ .Values.nats.monitoring | quote }}
+        account: "$G"
+        stream: CLAUDE_TASKS
+        consumer: claude-worker
+        lagThreshold: "1"
+        activationLagThreshold: "1"
