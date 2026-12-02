@@ -1,0 +1,15 @@
+# Agent sans outil : il ne peut que répondre en texte.
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: hello-agent
+  namespace: kagent
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  type: Declarative
+  description: Agent de démonstration sans outil.
+  declarative:
+    modelConfig: claude
+    systemMessage: |
+      Tu es un assistant concis. Réponds en français, en une ou deux phrases.

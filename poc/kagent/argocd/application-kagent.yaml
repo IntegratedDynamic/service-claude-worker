@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kagent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/kagent-dev/kagent/helm
+      chart: kagent
+      targetRevision: 0.10.7 # à vérifier : version du chart à épingler
+      helm:
+        valuesObject:
+          providers: null # ModelConfig et Secret gérés en GitOps (manifests/)
+    - repoURL: https://github.com/IntegratedDynamic/service-claude-worker
+      targetRevision: HEAD
+      path: poc/kagent/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kagent
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
