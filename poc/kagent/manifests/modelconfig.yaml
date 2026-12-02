@@ -1,6 +1,6 @@
 # OpenRouter auto router (OpenAI-compatible API): OpenRouter picks the model per request, cost-optimised.
 # Kagent's Anthropic provider only takes an API key; one OpenRouter key covers the models.
-apiVersion: kagent.dev/v1alpha2
+apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
   name: openrouter-claude
