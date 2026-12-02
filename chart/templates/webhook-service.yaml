@@ -1,0 +1,17 @@
+# Service of the GitHub webhook receiver. Argo Events does not create one for an
+# EventSource unless asked, and the HTTPRoute needs a backend. Selects the pods of
+# the EventSource "github" (label eventsource-name).
+apiVersion: v1
+kind: Service
+metadata:
+  name: github-webhook
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  selector:
+    eventsource-name: github
+  ports:
+    - name: webhook
+      port: {{ .Values.webhook.port }}
+      targetPort: {{ .Values.webhook.port }}
+      protocol: TCP
