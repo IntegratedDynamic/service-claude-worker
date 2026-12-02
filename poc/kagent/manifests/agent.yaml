@@ -1,0 +1,12 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: poc-hello
+  namespace: kagent
+spec:
+  description: Agent de démonstration du spike #34, sans outil.
+  type: Declarative
+  declarative:
+    modelConfig: anthropic-model-config
+    systemMessage: |
+      Tu es un assistant concis. Réponds en français, en une ou deux phrases.
