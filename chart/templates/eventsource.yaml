@@ -1,0 +1,32 @@
+# GitHub webhook receiver. Manually registered in the repo webhook settings
+# (no apiToken: Argo does not create the hook). Signature checked with the
+# secret from OpenBao (X-Hub-Signature-256).
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  name: github
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  eventBusName: default
+  github:
+    claude-worker:
+      repositories:
+        - owner: IntegratedDynamic
+          names:
+            - service-claude-worker
+      webhook:
+        endpoint: {{ .Values.webhook.endpoint | quote }}
+        port: {{ .Values.webhook.port | quote }}
+        method: POST
+        url: https://{{ .Values.webhook.host }}
+      events:
+        {{- range .Values.webhook.events }}
+        - {{ . | quote }}
+        {{- end }}
+      webhookSecret:
+        name: {{ .Values.openbao.secretName }}
+        key: webhook-secret
+      insecure: false
+      active: true
+      contentType: json
