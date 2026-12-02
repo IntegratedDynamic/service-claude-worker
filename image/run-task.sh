@@ -11,9 +11,9 @@ TASK_STREAM="${TASK_STREAM:-default}"
 TASK_CONSUMER="${TASK_CONSUMER:-claude-worker}"
 # How to call the worker: a comment starting with TRIGGER_COMMAND, or containing BOT_MENTION,
 # or the label TRIGGER_LABEL added to an issue or a PR.
-TRIGGER_COMMAND="${TRIGGER_COMMAND:-/claude}"
+TRIGGER_COMMAND="${TRIGGER_COMMAND:-/klaude}"
 BOT_MENTION="${BOT_MENTION:-@klaude}"
-TRIGGER_LABEL="${TRIGGER_LABEL:-claude}"
+TRIGGER_LABEL="${TRIGGER_LABEL:-klaude}"
 # EventBus TLS (own CA) and user, mounted from the Argo Events secrets.
 creds=$(cat /etc/nats-client/client-auth 2>/dev/null || true)
 NATS_USER=$(printf '%s\n' "$creds" | sed -n 's/^username: //p')
@@ -81,7 +81,7 @@ rm -rf "$work"
 mkdir -p "$(dirname "$work")"
 git clone -q "https://github.com/$repo.git" "$work"
 
-prompt=$(printf 'Task requested by @%s in a GitHub comment on %s #%s.\n\nRequest (the /claude trigger is part of the comment, ignore it):\n%s\n\nWork in this repository checkout. Open a pull request for changes, never merge. Answer with the result in plain text.' "$author" "$repo" "$number" "$request")
+prompt=$(printf 'Task requested by @%s in a GitHub comment on %s #%s.\n\nRequest (the trigger word is part of the comment, ignore it):\n%s\n\nWork in this repository checkout. Open a pull request for changes, never merge. Answer with the result in plain text.' "$author" "$repo" "$number" "$request")
 
 set +e
 out=$(cd "$work" && claude -p "$prompt" --output-format text 2>/dev/null)
