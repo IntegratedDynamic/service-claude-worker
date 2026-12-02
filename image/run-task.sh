@@ -66,10 +66,20 @@ case "$gh_event" in
     esac
     ;;
   issues|pull_request)
-    # A label added to an issue or a PR: the label is the trigger, the body is the request.
-    [ "$action" = "labeled" ] || { echo "$gh_event $action, ignored"; exit 0; }
-    label=$(printf '%s' "$payload" | jq -r '.body.label.name // ""')
-    [ "$label" = "$TRIGGER_LABEL" ] || { echo "label '$label' is not the trigger, ignored"; exit 0; }
+    # The label is the trigger, the title and body are the request. Two ways to get it:
+    # added later (action labeled, the label is in .body.label) or set when the item is
+    # created (action opened, the label is in .body.issue.labels / .body.pull_request.labels).
+    case "$action" in
+      labeled)
+        label=$(printf '%s' "$payload" | jq -r '.body.label.name // ""')
+        ;;
+      opened)
+        label=$(printf '%s' "$payload" | jq -r --arg t "$TRIGGER_LABEL" \
+          '[(.body.issue // .body.pull_request).labels[]?.name] | if index($t) then $t else "" end')
+        ;;
+      *) echo "$gh_event $action, ignored"; exit 0 ;;
+    esac
+    [ "$label" = "$TRIGGER_LABEL" ] || { echo "no '$TRIGGER_LABEL' label on this $gh_event ($action), ignored"; exit 0; }
     request=$(printf '%s' "$payload" | jq -r '(.body.issue // .body.pull_request) | "\(.title)\n\n\(.body // "")"')
     ;;
   *)
