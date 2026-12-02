@@ -114,7 +114,7 @@ spec:
     - type: nats-jetstream
       metadata:
         natsServerMonitoringEndpoint: {{ .Values.nats.monitoring | quote }}
-        account: "$G"
+        account: "js"
         stream: CLAUDE_TASKS
         consumer: claude-worker
         lagThreshold: "1"
