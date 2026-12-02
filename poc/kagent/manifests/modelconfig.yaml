@@ -1,11 +1,14 @@
-apiVersion: kagent.dev/v1alpha2   # (à vérifier) la doc cite aussi api.kagent.dev/v1alpha3
+# Claude through OpenRouter (OpenAI-compatible API). Kagent's Anthropic provider only takes an
+# API key; OpenRouter gives one key for the Claude models we need.
+apiVersion: kagent.dev/v1alpha2
 kind: ModelConfig
 metadata:
-  name: anthropic-model-config
+  name: openrouter-claude
   namespace: kagent
 spec:
-  apiKeySecret: kagent-anthropic
-  apiKeySecretKey: ANTHROPIC_API_KEY
-  model: claude-sonnet-5-5
-  provider: Anthropic
-  anthropic: {}
+  apiKeySecret: kagent-openrouter
+  apiKeySecretKey: OPENROUTER_API_KEY
+  model: anthropic/claude-sonnet-5.5
+  provider: OpenAI
+  openAI:
+    baseUrl: https://openrouter.ai/api/v1
