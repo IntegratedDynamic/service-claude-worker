@@ -1,0 +1,106 @@
+# One headless Claude Job per pending task. KEDA counts the lag of the consumer
+# claude-worker and scales from 0 (no pod, no cost) up to maxReplicaCount.
+#
+# Token boundary (same design as service-claude-remote, #28): the App key is only in the
+# native sidecar gh-app-token (root, 0400 file). It serves installation tokens over a unix
+# socket; the claude container never sees the key. The sidecar stops when the task ends.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: claude-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  jobTargetRef:
+    backoffLimit: 0
+    activeDeadlineSeconds: 1800
+    template:
+      spec:
+        restartPolicy: Never
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        initContainers:
+          # Native sidecar (Kubernetes >= 1.29): starts before the task and is stopped
+          # by the kubelet when the task container exits.
+          - name: gh-app-token
+            image: {{ .Values.worker.image | quote }}
+            imagePullPolicy: Always
+            restartPolicy: Always
+            command: [node, /usr/local/bin/gh-app-token.js, serve]
+            env:
+              - name: GH_APP_SOCKET
+                value: /run/gh-app/token.sock
+            securityContext:
+              runAsUser: 0
+              runAsNonRoot: false   # overrides the pod-level runAsNonRoot for this container only
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+              - name: github-app
+                mountPath: /etc/github-app
+                readOnly: true
+              - name: gh-app-socket
+                mountPath: /run/gh-app
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+        containers:
+          - name: worker
+            image: {{ .Values.worker.image | quote }}
+            imagePullPolicy: Always
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            env:
+              - name: NATS_URL
+                value: {{ .Values.nats.url | quote }}
+              - name: TASK_STREAM
+                value: CLAUDE_TASKS
+              - name: TASK_CONSUMER
+                value: claude-worker
+            envFrom:
+              # Claude login (setup-token, issue #4). Optional until it is set.
+              - secretRef:
+                  name: {{ .Values.claude.secretName }}
+                  optional: true
+            volumeMounts:
+              - name: gh-app-socket
+                mountPath: /run/gh-app
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+        volumes:
+          - name: github-app
+            secret:
+              secretName: {{ .Values.githubApp.secretName }}
+              # Owner (root) only: the claude uid cannot read the key.
+              defaultMode: 0400
+          - name: gh-app-socket
+            emptyDir: {}
+  pollingInterval: 15
+  minReplicaCount: 0
+  maxReplicaCount: {{ .Values.maxReplicaCount }}
+  successfulJobsHistoryLimit: 0
+  failedJobsHistoryLimit: 5
+  triggers:
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: {{ .Values.nats.monitoring | quote }}
+        account: "$G"
+        stream: CLAUDE_TASKS
+        consumer: claude-worker
+        lagThreshold: "1"
+        activationLagThreshold: "1"

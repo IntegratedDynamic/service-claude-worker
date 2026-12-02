@@ -5,10 +5,18 @@ FROM node:22-bookworm-slim
 ARG CLAUDE_CODE_VERSION=2.1.333
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git curl ca-certificates tini \
+ && apt-get install -y --no-install-recommends git curl ca-certificates tini jq unzip \
  && rm -rf /var/lib/apt/lists/* \
  && npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
  && npm cache clean --force
+
+# NATS CLI, pinned and checked: takes one task from the CLAUDE_TASKS stream.
+ARG NATS_CLI_VERSION=0.5.2
+ARG NATS_CLI_SHA256=9dddf92072bba154c11a08165718fb6ee42af1f25ce4f1bb284d2fc141abcff2
+RUN curl -fsSL -o /tmp/natscli.zip https://github.com/nats-io/natscli/releases/download/v${NATS_CLI_VERSION}/nats-${NATS_CLI_VERSION}-linux-amd64.zip \
+ && echo "${NATS_CLI_SHA256}  /tmp/natscli.zip" | sha256sum -c - \
+ && unzip -j -o /tmp/natscli.zip "*/nats" -d /usr/local/bin \
+ && rm /tmp/natscli.zip && chmod 0755 /usr/local/bin/nats
 
 # Grafana MCP server, pinned and checked (same release as service-claude-remote).
 ARG MCP_GRAFANA_VERSION=2.4.0

@@ -1,0 +1,20 @@
+# GitHub App credentials of the worker (kv/apps/service-claude-worker/credentials,
+# infra repo 11-secrets/openbao/managed): app-id, installation-id, PEM key. Mounted
+# only in the gh-app-token sidecar of the Job (native sidecar, root, mode 0400).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Values.githubApp.secretName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-app
+    kind: SecretStore
+  target:
+    name: {{ .Values.githubApp.secretName }}
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: {{ .Values.githubApp.openbaoPath }}

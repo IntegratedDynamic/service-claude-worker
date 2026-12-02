@@ -17,6 +17,27 @@ taskSubject: claude.tasks
 # Shared JetStream EventBus of this namespace (see templates/eventbus.yaml).
 nats:
   url: nats://eventbus-default-js-svc.service-claude-worker.svc:4222
+  monitoring: eventbus-default-js-svc.service-claude-worker.svc:8222
+
+# Tool image used for the one-shot NATS bootstrap (pinned tag).
+natsBox:
+  image: natsio/nats-box:0.14.5
+
+# Headless worker image (service-claude-worker/image). Pin a digest once stable.
+worker:
+  image: ghcr.io/integrateddynamic/service-claude-worker:latest
+
+# Secret holding CLAUDE_CODE_OAUTH_TOKEN (setup-token, issue #4). Created by ESO later.
+claude:
+  secretName: service-claude-worker-claude
+
+# GitHub App of the worker (infra: kv/apps/service-claude-worker/credentials).
+githubApp:
+  openbaoPath: apps/service-claude-worker/credentials
+  secretName: service-claude-worker-github-app
+
+# Maximum parallel Jobs (one task = one Job).
+maxReplicaCount: 3
 
 openbao:
   address: http://openbao.openbao.svc:8200
