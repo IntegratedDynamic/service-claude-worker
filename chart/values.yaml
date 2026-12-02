@@ -31,6 +31,11 @@ worker:
 claude:
   secretName: service-claude-worker-claude
 
+# GitHub App of the worker (infra: kv/apps/service-claude-worker/credentials).
+githubApp:
+  openbaoPath: apps/service-claude-worker/credentials
+  secretName: service-claude-worker-github-app
+
 # Maximum parallel Jobs (one task = one Job).
 maxReplicaCount: 3
 
