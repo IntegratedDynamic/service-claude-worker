@@ -1,0 +1,20 @@
+# Claude login of the worker Jobs (kv/apps/service-claude-worker/claude, written by hand
+# from `claude setup-token`, infra repo policy service-claude-worker-read). Key
+# CLAUDE_CODE_OAUTH_TOKEN. Read by the Jobs through envFrom (the secret is optional there).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Values.claude.secretName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-app
+    kind: SecretStore
+  target:
+    name: {{ .Values.claude.secretName }}
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: {{ .Values.claude.openbaoPath }}

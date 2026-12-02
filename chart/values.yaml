@@ -33,6 +33,7 @@ worker:
 
 # Secret holding CLAUDE_CODE_OAUTH_TOKEN (setup-token, issue #4). Created by ESO later.
 claude:
+  openbaoPath: apps/service-claude-worker/claude
   secretName: service-claude-worker-claude
 
 # GitHub App of the worker (infra: kv/apps/service-claude-worker/credentials).
