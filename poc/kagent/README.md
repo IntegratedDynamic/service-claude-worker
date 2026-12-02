@@ -8,12 +8,13 @@ existante. Voir `docs/AGENT_FRAMEWORK_EVALUATION.md`.
 
 - `argocd-application.yaml` : trois Applications Argo CD (CRDs, chart `kagent` OCI en version épinglée, puis les manifestes de l'agent).
 - `manifests/external-secret.yaml` : clé OpenRouter via ExternalSecret (OpenBao), aucun secret dans le repo.
+- `manifests/store.yaml` : ServiceAccount `eso-kagent` et `SecretStore openbao-app` (rôle OpenBao `kagent`).
 - `manifests/modelconfig.yaml` : `ModelConfig` Claude via OpenRouter (provider OpenAI, `openAI.baseUrl` OpenRouter, modèle `openrouter/auto` (routeur OpenRouter, choix du modèle par requête)).
 - `manifests/agent.yaml` : agent `poc-hello`, sans outil.
 
 ## Prérequis
 
-- Un cluster de **test** avec Argo CD, ESO et un `SecretStore` `openbao-app`.
+- Un cluster de **test** avec Argo CD et ESO. Le `SecretStore` `openbao-app` et son ServiceAccount `eso-kagent` sont dans `manifests/store.yaml`.
 - Dans OpenBao, `kv/apps/kagent/openrouter` avec la propriété `OPENROUTER_API_KEY`
   (à créer côté infra, pas dans ce repo).
 - Chart `1.0.1` (vérifier la dernière stable). Le PoC n'active pas l'Agent Substrate.
