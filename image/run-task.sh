@@ -35,6 +35,13 @@ number=$(printf '%s' "$msg" | jq -r '.number')
 author=$(printf '%s' "$msg" | jq -r '.author')
 request=$(printf '%s' "$msg" | jq -r '.comment')
 
+# The Sensor passes every human comment (the expr filter cannot match text here).
+# Only a comment that starts with /claude is a task; the others end without a result.
+case "$request" in
+  /claude*) ;;
+  *) echo "not a /claude command, ignored"; exit 0 ;;
+esac
+
 work="$HOME/work/$repo"
 rm -rf "$work"
 mkdir -p "$(dirname "$work")"
