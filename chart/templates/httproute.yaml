@@ -1,5 +1,5 @@
 # Public route of the GitHub webhook (HTTPS on the gateway's wildcard listener).
-# The Service is created by Argo Events for the EventSource "github".
+# Backend: the Service github-webhook (webhook-service.yaml).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -19,5 +19,5 @@ spec:
             type: PathPrefix
             value: {{ .Values.webhook.endpoint | quote }}
       backendRefs:
-        - name: github-eventsource-svc
+        - name: github-webhook
           port: {{ .Values.webhook.port }}
