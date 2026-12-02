@@ -1,0 +1,56 @@
+# Turns a `/claude` comment on an issue or a PR into a task on the NATS subject.
+# Bot comments are ignored so the worker cannot trigger itself.
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: claude-command
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  eventBusName: default
+  dependencies:
+    - name: claude-comment
+      eventSourceName: github
+      eventName: claude-worker
+      filters:
+        exprLogicalOperator: "and"
+        exprs:
+          - expr: action == "created"
+            fields:
+              - name: action
+                path: body.action
+          - expr: sender_type == "User"
+            fields:
+              - name: sender_type
+                path: body.sender.type
+          - expr: comment contains {{ .Values.command | quote }}
+            fields:
+              - name: comment
+                path: body.comment.body
+  triggers:
+    - template:
+        name: publish-task
+        nats:
+          url: {{ .Values.nats.url | quote }}
+          subject: {{ .Values.taskSubject | quote }}
+          payload:
+            - src:
+                dependencyName: claude-comment
+                dataKey: body.repository.full_name
+              dest: repository
+            - src:
+                dependencyName: claude-comment
+                dataKey: body.issue.number
+              dest: number
+            - src:
+                dependencyName: claude-comment
+                dataKey: body.comment.id
+              dest: commentId
+            - src:
+                dependencyName: claude-comment
+                dataKey: body.comment.body
+              dest: comment
+            - src:
+                dependencyName: claude-comment
+                dataKey: body.comment.user.login
+              dest: author

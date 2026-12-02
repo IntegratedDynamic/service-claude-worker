@@ -1,0 +1,23 @@
+# Public route of the GitHub webhook (HTTPS on the gateway's wildcard listener).
+# The Service is created by Argo Events for the EventSource "github".
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: claude-worker-webhook
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: https
+  hostnames:
+    - {{ .Values.webhook.host | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .Values.webhook.endpoint | quote }}
+      backendRefs:
+        - name: github-eventsource-svc
+          port: {{ .Values.webhook.port }}

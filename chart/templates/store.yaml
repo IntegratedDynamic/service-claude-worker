@@ -1,0 +1,46 @@
+# Reads the worker's webhook secret ONLY (infra repo, 11-secrets/openbao/managed:
+# `service-claude-worker-read` policy, `service-claude-worker` role). A namespaced
+# SecretStore: the cluster-wide `openbao` store cannot read this path (deny in `eso-read`).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-service-claude-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: openbao-app
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  provider:
+    vault:
+      server: {{ .Values.openbao.address | quote }}
+      path: kv
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: {{ .Values.openbao.role | quote }}
+          serviceAccountRef:
+            name: eso-service-claude-worker
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: service-claude-worker-webhook
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao-app
+  target:
+    name: {{ .Values.openbao.secretName }}
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: {{ .Values.openbao.path }}

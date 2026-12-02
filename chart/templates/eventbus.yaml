@@ -1,0 +1,18 @@
+# Dedicated NATS JetStream bus for this namespace (the Sensor publishes tasks here,
+# the KEDA ScaledJob of issue #3 consumes them). Service: eventbus-default-js-svc.
+apiVersion: argoproj.io/v1alpha1
+kind: EventBus
+metadata:
+  name: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  jetstream:
+    version: 2.10.29
+    replicas: 1
+    persistence:
+      accessMode: ReadWriteOnce
+      volumeSize: 5Gi
+    streamConfig: |
+      maxAge: 24h
+      replicas: 1
