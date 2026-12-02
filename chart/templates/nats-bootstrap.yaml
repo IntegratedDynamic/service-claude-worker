@@ -54,7 +54,7 @@ spec:
               fi
               if ! nats consumer info CLAUDE_TASKS claude-worker >/dev/null 2>&1; then
                 nats consumer add CLAUDE_TASKS claude-worker \
-                  --pull --ack explicit --deliver all --max-deliver 3 --ack-wait 30m \
+                  --pull --ack explicit --deliver all --max-deliver 3 --wait 30m \
                   --filter {{ .Values.taskSubject | quote }} --defaults
               fi
               nats consumer info CLAUDE_TASKS claude-worker
