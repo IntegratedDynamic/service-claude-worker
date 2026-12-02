@@ -118,4 +118,4 @@ spec:
         stream: default
         consumer: claude-worker
         lagThreshold: "1"
-        activationLagThreshold: "1"
+        activationLagThreshold: "0"
