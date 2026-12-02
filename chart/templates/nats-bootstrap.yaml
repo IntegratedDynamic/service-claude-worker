@@ -1,0 +1,47 @@
+# One-shot setup of the task stream and its consumer, run at each sync (idempotent).
+# Stream CLAUDE_TASKS captures the subject the Sensor publishes to (claude.tasks);
+# work-queue retention: a message is removed once a worker acks it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: claude-nats-bootstrap
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nats
+          image: {{ .Values.natsBox.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: NATS_URL
+              value: {{ .Values.nats.url | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              until nats --server "$NATS_URL" server check connection >/dev/null 2>&1; do sleep 2; done
+              if ! nats --server "$NATS_URL" stream info CLAUDE_TASKS >/dev/null 2>&1; then
+                nats --server "$NATS_URL" stream add CLAUDE_TASKS \
+                  --subjects {{ .Values.taskSubject | quote }} \
+                  --storage file --retention work --replicas 1 --max-age 24h \
+                  --discard old --max-msgs=-1 --max-bytes=-1 --max-msg-size=-1 --dupe-window 2m --defaults
+              fi
+              if ! nats --server "$NATS_URL" consumer info CLAUDE_TASKS claude-worker >/dev/null 2>&1; then
+                nats --server "$NATS_URL" consumer add CLAUDE_TASKS claude-worker \
+                  --pull --ack explicit --deliver all --max-deliver 3 --ack-wait 30m \
+                  --filter {{ .Values.taskSubject | quote }} --defaults
+              fi
+              nats --server "$NATS_URL" consumer info CLAUDE_TASKS claude-worker
