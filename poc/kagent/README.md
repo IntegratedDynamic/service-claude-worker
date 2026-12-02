@@ -8,7 +8,7 @@ existante. Voir `docs/AGENT_FRAMEWORK_EVALUATION.md`.
 
 - `argocd-application.yaml` : trois Applications Argo CD (CRDs, chart `kagent` OCI en version épinglée, puis les manifestes de l'agent).
 - `manifests/external-secret.yaml` : clé OpenRouter via ExternalSecret (OpenBao), aucun secret dans le repo.
-- `manifests/modelconfig.yaml` : `ModelConfig` Claude via OpenRouter (provider OpenAI, `openAI.baseUrl` OpenRouter, modèle `anthropic/claude-sonnet-5.5`).
+- `manifests/modelconfig.yaml` : `ModelConfig` Claude via OpenRouter (provider OpenAI, `openAI.baseUrl` OpenRouter, modèle `openrouter/auto` (routeur OpenRouter, choix du modèle par requête)).
 - `manifests/agent.yaml` : agent `poc-hello`, sans outil.
 
 ## Prérequis
