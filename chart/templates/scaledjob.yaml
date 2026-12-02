@@ -65,7 +65,7 @@ spec:
               - name: NATS_URL
                 value: {{ .Values.nats.url | quote }}
               - name: TASK_STREAM
-                value: CLAUDE_TASKS
+                value: default
               - name: TASK_CONSUMER
                 value: claude-worker
             envFrom:
@@ -115,7 +115,7 @@ spec:
       metadata:
         natsServerMonitoringEndpoint: {{ .Values.nats.monitoring | quote }}
         account: "js"
-        stream: CLAUDE_TASKS
+        stream: default
         consumer: claude-worker
         lagThreshold: "1"
         activationLagThreshold: "1"
