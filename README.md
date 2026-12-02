@@ -16,6 +16,12 @@ the remote sessions (service-claude-remote). The result is posted back on the th
 4. The Job runs `claude -p` with the task as prompt, using the App token for git and PRs.
 5. The Job comments the result on the issue or PR.
 
+## Automatic review
+
+A `pull_request` event with `ready_for_review` (a PR leaves draft) starts a read-only review
+with the `pr-review` skill. The review is posted as a comment on the PR. Drafts trigger
+nothing. The label and mention triggers are unchanged.
+
 ## Rules
 
 - Workers never merge or approve. Main needs an approval, and the App cannot approve its own PR.

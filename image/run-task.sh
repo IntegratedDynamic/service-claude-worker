@@ -55,7 +55,10 @@ if [ "$sender" != "User" ]; then
 fi
 
 request=""
-case "$gh_event" in
+review=0
+key="$gh_event"
+[ "$gh_event:$action" = "pull_request:ready_for_review" ] && key="pull_request:ready_for_review"
+case "$key" in
   issue_comment|pull_request_review_comment)
     # A new comment that calls the worker: /claude at the start, or the mention.
     [ "$action" = "created" ] || { echo "comment $action, ignored"; exit 0; }
@@ -64,6 +67,14 @@ case "$gh_event" in
       "$TRIGGER_COMMAND"*|*"$BOT_MENTION"*) request="$text" ;;
       *) echo "no trigger in comment, ignored"; exit 0 ;;
     esac
+    ;;
+  pull_request:ready_for_review)
+    # A PR leaves draft: the worker reviews it, no label or mention needed. A PR still in
+    # draft never gets here.
+    draft=$(printf '%s' "$payload" | jq -r '.body.pull_request.draft // false')
+    [ "$draft" = "false" ] || { echo "PR is still a draft, ignored"; exit 0; }
+    review=1
+    request=$(printf '%s' "$payload" | jq -r '.body.pull_request | "Review this pull request: \(.title)\n\n\(.body // "")"')
     ;;
   issues|pull_request)
     # The label is the trigger, the title and body are the request. Two ways to get it:
@@ -111,7 +122,9 @@ if [ "$is_pr" = "1" ]; then
   git -C "$work" checkout -q "pr-$number"
 fi
 
-if [ "$is_pr" = "1" ]; then
+if [ "$review" = "1" ]; then
+  guide='This PR just left draft. Review it with the pr-review skill: read the diff against main on the checked-out branch and answer with the review. Read only: do not modify files, do not commit, do not push, do not merge or approve.'
+elif [ "$is_pr" = "1" ]; then
   guide='This is a PR: the proposed solution. Work on the checked-out branch of this PR. For changes, push commits to this branch (never main), and never merge.'
 else
   guide='This is an issue: the problem (a user story or a dev story). Propose a solution by opening a pull request, never merge. Do not change code outside that PR.'
