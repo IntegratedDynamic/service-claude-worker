@@ -95,12 +95,19 @@ else
 fi
 
 token=$(node /usr/local/bin/gh-app-token.js)
-jq -n --arg body "$body" '{body: $body}' \
-  | curl -fsS -X POST \
+# Keep the HTTP status and the GitHub error body in the logs (curl -f hid both).
+resp=$(mktemp)
+code=$(jq -n --arg body "$body" '{body: $body}' \
+  | curl -sS -o "$resp" -w '%{http_code}' -X POST \
       -H "Authorization: Bearer $token" \
       -H "Accept: application/vnd.github+json" \
       -H "Content-Type: application/json" \
       "https://api.github.com/repos/$repo/issues/$number/comments" \
-      -d @- >/dev/null
+      -d @-)
+if [ "$code" != "201" ]; then
+  echo "comment POST failed: HTTP $code" >&2
+  head -c 800 "$resp" >&2; echo >&2
+  exit 1
+fi
 echo "posted result on $repo#$number (exit $rc)"
 exit "$rc"
