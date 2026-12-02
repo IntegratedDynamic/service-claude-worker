@@ -76,6 +76,12 @@ spec:
             volumeMounts:
               - name: gh-app-socket
                 mountPath: /run/gh-app
+              - name: nats-ca
+                mountPath: /etc/nats-ca
+                readOnly: true
+              - name: nats-client
+                mountPath: /etc/nats-client
+                readOnly: true
             resources:
               requests:
                 cpu: 250m
@@ -90,6 +96,15 @@ spec:
               defaultMode: 0400
           - name: gh-app-socket
             emptyDir: {}
+          - name: nats-ca
+            secret:
+              secretName: {{ .Values.nats.caSecret }}
+              items:
+                - key: ca-cert
+                  path: ca-cert
+          - name: nats-client
+            secret:
+              secretName: {{ .Values.nats.clientSecret }}
   pollingInterval: 15
   minReplicaCount: 0
   maxReplicaCount: {{ .Values.maxReplicaCount }}
