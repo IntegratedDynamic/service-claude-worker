@@ -23,7 +23,7 @@ spec:
             fields:
               - name: sender_type
                 path: body.sender.type
-          - expr: comment contains {{ .Values.command | quote }}
+          - expr: comment matches {{ .Values.command | quote }}
             fields:
               - name: comment
                 path: body.comment.body
