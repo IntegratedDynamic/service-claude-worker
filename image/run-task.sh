@@ -9,7 +9,7 @@ set -eu
 NATS_URL="${NATS_URL:-nats://eventbus-default-js-svc.service-claude-worker.svc:4222}"
 TASK_STREAM="${TASK_STREAM:-default}"
 TASK_CONSUMER="${TASK_CONSUMER:-claude-worker}"
-# How to call the worker: a comment starting with TRIGGER_COMMAND, or the label
+# How to call the worker: a comment containing TRIGGER_COMMAND (anywhere), or the label
 # TRIGGER_LABEL on an issue or a PR. No @mention: "@klaude" is a real GitHub account
 # for someone else, and mentioning it notifies them.
 TRIGGER_COMMAND="${TRIGGER_COMMAND:-/klaude}"
@@ -62,7 +62,7 @@ case "$gh_event" in
     text=$(printf '%s' "$payload" | jq -r '.body.comment.body // ""')
     comment_id=$(printf '%s' "$payload" | jq -r '.body.comment.id // ""')
     case "$text" in
-      "$TRIGGER_COMMAND"*) request="$text" ;;
+      *"$TRIGGER_COMMAND"*) request="$text" ;;
       *) echo "no trigger in comment, ignored"; exit 0 ;;
     esac
     ;;
