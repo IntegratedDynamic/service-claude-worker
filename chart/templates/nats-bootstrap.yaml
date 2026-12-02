@@ -1,6 +1,6 @@
-# One-shot setup of the task stream and its consumer, run at each sync (idempotent).
-# Stream CLAUDE_TASKS captures the subject the Sensor publishes to (claude.tasks);
-# work-queue retention: a message is removed once a worker acks it.
+# One-shot setup of the consumer the worker pulls from (idempotent, sync hook).
+# The stream is Argo Events' own "default": the GitHub EventSource already publishes
+# every webhook event on default.github.claude-worker. No Sensor, no extra stream.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -46,18 +46,12 @@ spec:
               NATS_PASS=$(printf '%s\n' "$creds" | sed -n 's/^password: //p')
               nats() { command nats --server "$NATS_URL" --tlsca /etc/nats-ca/ca-cert --user "$NATS_USER" --password "$NATS_PASS" "$@"; }
               until nats server check connection >/dev/null 2>&1; do sleep 2; done
-              if ! nats stream info CLAUDE_TASKS >/dev/null 2>&1; then
-                nats stream add CLAUDE_TASKS \
-                  --subjects {{ .Values.taskSubject | quote }} \
-                  --storage file --retention work --replicas 1 --max-age 24h \
-                  --discard old --max-msgs=-1 --max-bytes=-1 --max-msg-size=-1 --dupe-window 2m --defaults
-              fi
-              if ! nats consumer info CLAUDE_TASKS claude-worker >/dev/null 2>&1; then
-                nats consumer add CLAUDE_TASKS claude-worker \
+              if ! nats consumer info default claude-worker >/dev/null 2>&1; then
+                nats consumer add default claude-worker \
                   --pull --ack explicit --deliver all --max-deliver 3 --wait 30m \
-                  --filter {{ .Values.taskSubject | quote }} --defaults
+                  --filter {{ .Values.webhook.subject | quote }} --defaults
               fi
-              nats consumer info CLAUDE_TASKS claude-worker
+              nats consumer info default claude-worker
       volumes:
         - name: nats-ca
           secret:

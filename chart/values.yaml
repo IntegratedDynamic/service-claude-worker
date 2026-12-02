@@ -1,5 +1,7 @@
 # Public host of the GitHub webhook (under the gateway's *.staging wildcard).
 webhook:
+  # Argo Events publishes the github EventSource events on this subject (stream "default").
+  subject: default.github.claude-worker
   host: claude-worker.staging.scalepack.fr
   endpoint: /github
   port: 12000
@@ -8,12 +10,7 @@ webhook:
     - issue_comment
     - pull_request_review_comment
 
-# Command that starts a task (case-sensitive, anywhere in the comment body).
-command: "/claude"
-
-# NATS subject the Sensor publishes tasks to (consumed by the ScaledJob, issue #3).
-taskSubject: claude.tasks
-
+# Subject Argo Events publishes the GitHub EventSource events on (stream "default").
 # Shared JetStream EventBus of this namespace (see templates/eventbus.yaml).
 nats:
   url: nats://eventbus-default-js-svc.service-claude-worker.svc:4222
