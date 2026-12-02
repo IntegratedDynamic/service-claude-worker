@@ -22,6 +22,8 @@ spec:
       containers:
         - name: nats
           image: {{ .Values.natsBox.image | quote }}
+          # The nats CLI stats the working directory; the image's default cwd is not readable by uid 1000.
+          workingDir: /tmp
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
