@@ -60,6 +60,7 @@ case "$gh_event" in
     # A new comment that calls the worker: /claude at the start, or the mention.
     [ "$action" = "created" ] || { echo "comment $action, ignored"; exit 0; }
     text=$(printf '%s' "$payload" | jq -r '.body.comment.body // ""')
+    comment_id=$(printf '%s' "$payload" | jq -r '.body.comment.id // ""')
     case "$text" in
       "$TRIGGER_COMMAND"*) request="$text" ;;
       *) echo "no trigger in comment, ignored"; exit 0 ;;
@@ -101,6 +102,20 @@ else
   context=$(printf '%s' "$payload" | jq -r '.body.issue | "Title: \(.title)\nBody:\n\(.body // "")"')
 fi
 
+# Reactions show progress on the message that triggered the task: 👀 started, 👍 done, 👎 failed.
+# A comment that triggered the task gets the reaction; a label trigger gets it on the issue or PR.
+react() {
+  if [ -n "${comment_id:-}" ]; then
+    url="https://api.github.com/repos/$repo/issues/comments/$comment_id/reactions"
+  else
+    url="https://api.github.com/repos/$repo/issues/$number/reactions"
+  fi
+  rtoken=$(node /usr/local/bin/gh-app-token.js)
+  curl -sS -o /dev/null -X POST -H "Authorization: Bearer $rtoken" \
+    -H "Accept: application/vnd.github+json" -d "{\"content\":\"$1\"}" "$url" || true
+}
+react eyes
+
 work="$HOME/work/$repo"
 rm -rf "$work"
 mkdir -p "$(dirname "$work")"
@@ -123,10 +138,11 @@ out=$(cd "$work" && claude -p "$prompt" --output-format text 2>/dev/null)
 rc=$?
 set -e
 
+quote=$(printf '%s' "$request" | head -n 1 | sed 's/^/> /')
 if [ "$rc" -ne 0 ]; then
-  body="The Claude worker failed on this task (exit code $rc). No result to show."
+  body=$(printf '@%s\n\n%s\n\nLe worker a échoué sur cette demande (code %s). Pas de résultat.' "$author" "$quote" "$rc")
 else
-  body=$(printf 'Claude worker result:\n\n%s' "$out" | head -c 60000)
+  body=$(printf '@%s\n\n%s\n\n%s' "$author" "$quote" "$out" | head -c 60000)
 fi
 
 token=$(node /usr/local/bin/gh-app-token.js)
@@ -142,7 +158,9 @@ code=$(jq -n --arg body "$body" '{body: $body}' \
 if [ "$code" != "201" ]; then
   echo "comment POST failed: HTTP $code" >&2
   head -c 800 "$resp" >&2; echo >&2
+  react -1
   exit 1
 fi
+if [ "$rc" -eq 0 ]; then react +1; else react -1; fi
 echo "posted result on $repo#$number (exit $rc)"
 exit "$rc"
