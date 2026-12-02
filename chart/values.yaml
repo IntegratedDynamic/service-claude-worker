@@ -18,6 +18,10 @@ taskSubject: claude.tasks
 nats:
   url: nats://eventbus-default-js-svc.service-claude-worker.svc:4222
   monitoring: eventbus-default-js-svc.service-claude-worker.svc:8222
+  # The EventBus is TLS with its own CA and user (Argo Events generates both).
+  # Mounted read-only in the bootstrap Job and in the worker Jobs.
+  caSecret: eventbus-default-js-server
+  clientSecret: eventbus-default-js-client-auth
 
 # Tool image used for the one-shot NATS bootstrap (pinned tag).
 natsBox:

@@ -7,6 +7,11 @@ set -eu
 NATS_URL="${NATS_URL:-nats://eventbus-default-js-svc.service-claude-worker.svc:4222}"
 TASK_STREAM="${TASK_STREAM:-CLAUDE_TASKS}"
 TASK_CONSUMER="${TASK_CONSUMER:-claude-worker}"
+# EventBus TLS (own CA) and user, mounted from the Argo Events secrets.
+creds=$(cat /etc/nats-client/client-auth 2>/dev/null || true)
+NATS_USER=$(printf '%s\n' "$creds" | sed -n 's/^username: //p')
+NATS_PASS=$(printf '%s\n' "$creds" | sed -n 's/^password: //p')
+nats_cli() { nats --server "$NATS_URL" --tlsca /etc/nats-ca/ca-cert --user "$NATS_USER" --password "$NATS_PASS" "$@"; }
 
 mkdir -p "$HOME/.claude/skills"
 cp -r /usr/local/share/claude-skills/. "$HOME/.claude/skills/"
@@ -20,7 +25,7 @@ if [ -n "${TASK:-}" ]; then
 fi
 
 # Take one message. Acked on receipt: a crash mid-task is reported by the comment below, not retried.
-if ! msg=$(nats --server "$NATS_URL" consumer next "$TASK_STREAM" "$TASK_CONSUMER" --count 1 --ack --raw --timeout 10s 2>/dev/null); then
+if ! msg=$(nats_cli consumer next "$TASK_STREAM" "$TASK_CONSUMER" --count 1 --ack --raw --timeout 10s 2>/dev/null); then
   echo "no task on $TASK_STREAM, nothing to do"
   exit 0
 fi

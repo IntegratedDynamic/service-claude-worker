@@ -29,19 +29,40 @@ spec:
           env:
             - name: NATS_URL
               value: {{ .Values.nats.url | quote }}
+          volumeMounts:
+            - name: nats-ca
+              mountPath: /etc/nats-ca
+              readOnly: true
+            - name: nats-client
+              mountPath: /etc/nats-client
+              readOnly: true
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              until nats --server "$NATS_URL" server check connection >/dev/null 2>&1; do sleep 2; done
-              if ! nats --server "$NATS_URL" stream info CLAUDE_TASKS >/dev/null 2>&1; then
-                nats --server "$NATS_URL" stream add CLAUDE_TASKS \
+              creds=$(cat /etc/nats-client/client-auth)
+              NATS_USER=$(printf '%s\n' "$creds" | sed -n 's/^username: //p')
+              NATS_PASS=$(printf '%s\n' "$creds" | sed -n 's/^password: //p')
+              nats() { command nats --server "$NATS_URL" --tlsca /etc/nats-ca/ca-cert --user "$NATS_USER" --password "$NATS_PASS" "$@"; }
+              until nats server check connection >/dev/null 2>&1; do sleep 2; done
+              if ! nats stream info CLAUDE_TASKS >/dev/null 2>&1; then
+                nats stream add CLAUDE_TASKS \
                   --subjects {{ .Values.taskSubject | quote }} \
                   --storage file --retention work --replicas 1 --max-age 24h \
                   --discard old --max-msgs=-1 --max-bytes=-1 --max-msg-size=-1 --dupe-window 2m --defaults
               fi
-              if ! nats --server "$NATS_URL" consumer info CLAUDE_TASKS claude-worker >/dev/null 2>&1; then
-                nats --server "$NATS_URL" consumer add CLAUDE_TASKS claude-worker \
+              if ! nats consumer info CLAUDE_TASKS claude-worker >/dev/null 2>&1; then
+                nats consumer add CLAUDE_TASKS claude-worker \
                   --pull --ack explicit --deliver all --max-deliver 3 --ack-wait 30m \
                   --filter {{ .Values.taskSubject | quote }} --defaults
               fi
-              nats --server "$NATS_URL" consumer info CLAUDE_TASKS claude-worker
+              nats consumer info CLAUDE_TASKS claude-worker
+      volumes:
+        - name: nats-ca
+          secret:
+            secretName: {{ .Values.nats.caSecret }}
+            items:
+              - key: ca-cert
+                path: ca-cert
+        - name: nats-client
+          secret:
+            secretName: {{ .Values.nats.clientSecret }}
