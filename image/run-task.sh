@@ -32,10 +32,14 @@ if ! event=$(nats_cli consumer next "$TASK_STREAM" "$TASK_CONSUMER" --count 1 --
   exit 0
 fi
 
-# Argo wraps the GitHub payload in .body (headers in .headers).
-action=$(printf '%s' "$event" | jq -r '.body.action // ""')
-sender=$(printf '%s' "$event" | jq -r '.body.sender.type // ""')
-request=$(printf '%s' "$event" | jq -r '.body.comment.body // ""')
+# The stream holds a CloudEvent; the GitHub payload is base64 in .data_base64, and
+# Argo wraps it as {headers, body}. Decode once, then read .body.
+payload=$(printf '%s' "$event" | jq -r '.data_base64 // empty' | base64 -d 2>/dev/null || true)
+[ -n "$payload" ] || payload="$event"
+
+action=$(printf '%s' "$payload" | jq -r '.body.action // ""')
+sender=$(printf '%s' "$payload" | jq -r '.body.sender.type // ""')
+request=$(printf '%s' "$payload" | jq -r '.body.comment.body // ""')
 
 if [ "$action" != "created" ] || [ "$sender" != "User" ]; then
   echo "not a human comment ($action, $sender), ignored"
@@ -46,9 +50,9 @@ case "$request" in
   *) echo "not a /claude command, ignored"; exit 0 ;;
 esac
 
-repo=$(printf '%s' "$event" | jq -r '.body.repository.full_name')
-number=$(printf '%s' "$event" | jq -r '.body.issue.number')
-author=$(printf '%s' "$event" | jq -r '.body.comment.user.login')
+repo=$(printf '%s' "$payload" | jq -r '.body.repository.full_name')
+number=$(printf '%s' "$payload" | jq -r '.body.issue.number')
+author=$(printf '%s' "$payload" | jq -r '.body.comment.user.login')
 
 work="$HOME/work/$repo"
 rm -rf "$work"
