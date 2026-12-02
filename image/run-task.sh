@@ -76,12 +76,37 @@ case "$gh_event" in
     echo "event '$gh_event' not handled, ignored"; exit 0 ;;
 esac
 
+# Context: an issue is the problem (user or dev story); a pull request is a proposed
+# solution; merging the PR on main is the acceptance that closes the issue.
+is_pr=0
+if [ "$gh_event" = "pull_request" ] || [ "$gh_event" = "pull_request_review_comment" ] \
+  || [ -n "$(printf '%s' "$payload" | jq -r '.body.issue.pull_request.url // empty')" ]; then
+  is_pr=1
+fi
+if [ "$is_pr" = "1" ]; then
+  kind="pull request"
+  context=$(printf '%s' "$payload" | jq -r '(.body.pull_request // .body.issue) | "Title: \(.title)\nBody:\n\(.body // "")"')
+else
+  kind="issue"
+  context=$(printf '%s' "$payload" | jq -r '.body.issue | "Title: \(.title)\nBody:\n\(.body // "")"')
+fi
+
 work="$HOME/work/$repo"
 rm -rf "$work"
 mkdir -p "$(dirname "$work")"
 git clone -q "https://github.com/$repo.git" "$work"
+if [ "$is_pr" = "1" ]; then
+  # Work on the proposal itself: the PR head, not main.
+  git -C "$work" fetch -q origin "pull/$number/head:pr-$number"
+  git -C "$work" checkout -q "pr-$number"
+fi
 
-prompt=$(printf 'Task requested by @%s in a GitHub comment on %s #%s.\n\nRequest (the trigger word is part of the comment, ignore it):\n%s\n\nWork in this repository checkout. Open a pull request for changes, never merge. Answer with the result in plain text.' "$author" "$repo" "$number" "$request")
+if [ "$is_pr" = "1" ]; then
+  guide='This is a PR: the proposed solution. Work on the checked-out branch of this PR. For changes, push commits to this branch (never main), and never merge.'
+else
+  guide='This is an issue: the problem (a user story or a dev story). Propose a solution by opening a pull request, never merge. Do not change code outside that PR.'
+fi
+prompt=$(printf 'Task requested by @%s on %s #%s (%s).\n\n%s\n\nRequest (the trigger word is part of the comment, ignore it):\n%s\n\nContext:\n%s\n\nAnswer with the result in plain text.' "$author" "$repo" "$number" "$kind" "$guide" "$request" "$context")
 
 set +e
 out=$(cd "$work" && claude -p "$prompt" --output-format text 2>/dev/null)
