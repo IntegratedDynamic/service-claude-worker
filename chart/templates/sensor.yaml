@@ -23,7 +23,7 @@ spec:
             fields:
               - name: sender_type
                 path: body.sender.type
-          - expr: comment matches {{ .Values.command | quote }}
+          - expr: {{ printf "comment[0:%d] == %q" (len .Values.command) .Values.command }}
             fields:
               - name: comment
                 path: body.comment.body
