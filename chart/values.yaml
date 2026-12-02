@@ -5,10 +5,13 @@ webhook:
   host: claude-worker.staging.scalepack.fr
   endpoint: /github
   port: 12000
-  # Only these GitHub events are accepted by the EventSource.
+  # Only these GitHub events are accepted by the EventSource (and must be
+  # subscribed on the repo webhook). run-task.sh does the final filtering.
   events:
     - issue_comment
     - pull_request_review_comment
+    - issues
+    - pull_request
 
 # Subject Argo Events publishes the GitHub EventSource events on (stream "default").
 # Shared JetStream EventBus of this namespace (see templates/eventbus.yaml).
