@@ -80,8 +80,8 @@ scripts et mêmes montages par étape, **GitHub et le modèle simulés**.
 - `helm lint`, `kubeconform` (17 ressources), `shellcheck`.
 
 **Non vérifié** : KEDA, Argo CD, la `CiliumNetworkPolicy` (dont le libellé de CoreDNS), le
-secret OpenBao, un vrai modèle, le vrai GitHub, l'image amd64 à l'exécution (elle plante sous
-émulation sur Mac ; le `Dockerfile` lance `opencode --version`, donc la CI le dira).
+secret OpenBao, un vrai modèle, le vrai GitHub, une tâche complète avec l'image amd64 (la CI la
+construit et y lance `opencode --version`, rien de plus).
 
 ## Comparaison
 
