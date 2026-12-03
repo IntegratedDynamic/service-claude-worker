@@ -1,0 +1,5 @@
+apiVersion: v2
+name: opencode
+description: PoC (#46), opencode as an event-driven executor. Sub-chart of the service-claude-worker chart.
+type: application
+version: 0.1.0
