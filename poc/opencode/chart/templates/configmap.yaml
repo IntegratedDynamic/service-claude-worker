@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencode-scripts
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+data:
+  fetch.sh: |
+{{ .Files.Get "files/fetch.sh" | indent 4 }}
+  agent.sh: |
+{{ .Files.Get "files/agent.sh" | indent 4 }}
+  publish.sh: |
+{{ .Files.Get "files/publish.sh" | indent 4 }}
+  llm-proxy.js: |
+{{ .Files.Get "files/llm-proxy.js" | indent 4 }}
+---
+# Mounted on /etc/opencode, the managed layer: it outranks any user or project config.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencode-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+data:
+  opencode.json: |
+{{ .Files.Get "files/opencode.json" | replace "__MODEL__" .Values.model | indent 4 }}

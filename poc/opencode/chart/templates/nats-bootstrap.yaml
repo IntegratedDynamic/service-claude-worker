@@ -1,0 +1,59 @@
+# Second consumer on Argo Events' stream: each engine gets every GitHub event and
+# keeps its own trigger word. `--deliver new`: never replay the day's backlog.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: opencode-nats-bootstrap
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nats
+          image: {{ .Values.images.natsBox | quote }}
+          workingDir: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              creds=$(cat /etc/nats-client/client-auth)
+              NATS_USER=$(printf '%s\n' "$creds" | sed -n 's/^username: //p')
+              NATS_PASS=$(printf '%s\n' "$creds" | sed -n 's/^password: //p')
+              nats() { command nats --server {{ .Values.nats.url | quote }} --tlsca /etc/nats-ca/ca-cert --user "$NATS_USER" --password "$NATS_PASS" "$@"; }
+              until nats server check connection >/dev/null 2>&1; do sleep 2; done
+              if ! nats consumer info {{ .Values.nats.stream }} {{ .Values.nats.consumer }} >/dev/null 2>&1; then
+                nats consumer add {{ .Values.nats.stream }} {{ .Values.nats.consumer }} \
+                  --pull --ack explicit --deliver new --max-deliver 3 --wait 30m \
+                  --filter {{ .Values.nats.subject | quote }} --defaults
+              fi
+              nats consumer info {{ .Values.nats.stream }} {{ .Values.nats.consumer }}
+          volumeMounts:
+            - name: nats-ca
+              mountPath: /etc/nats-ca
+              readOnly: true
+            - name: nats-client
+              mountPath: /etc/nats-client
+              readOnly: true
+      volumes:
+        - name: nats-ca
+          secret:
+            secretName: {{ .Values.nats.caSecret }}
+            items:
+              - {key: ca-cert, path: ca-cert}
+        - name: nats-client
+          secret:
+            secretName: {{ .Values.nats.clientSecret }}

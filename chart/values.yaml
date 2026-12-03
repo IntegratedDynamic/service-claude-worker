@@ -54,3 +54,8 @@ openbao:
 gateway:
   name: scaleway-gateway
   namespace: gateway
+
+# PoC #46: opencode as a second executor on the same events (poc/opencode/README.md).
+# Off until its prerequisites are in place.
+opencode:
+  enabled: false

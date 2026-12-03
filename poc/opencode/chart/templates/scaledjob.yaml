@@ -1,0 +1,163 @@
+# One Job per event, three stages in order, each with only what it needs:
+#   fetch   (init)  NATS credentials, GitHub token socket
+#   agent   (init)  the repository and the prompt; no credential at all
+#   publish (main)  GitHub token socket, the answer
+# Two native sidecars hold the secrets: gh-app-token (App key) and llm-proxy
+# (OpenRouter key).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: opencode-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  jobTargetRef:
+    backoffLimit: 0
+    activeDeadlineSeconds: {{ add .Values.taskTimeout 600 }}
+    template:
+      metadata:
+        labels:
+          app.kubernetes.io/name: opencode-worker
+        annotations:
+          checksum/scripts: {{ include (print .Template.BasePath "/configmap.yaml") . | sha256sum }}
+      spec:
+        restartPolicy: Never
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        initContainers:
+          - name: gh-app-token
+            image: {{ .Values.images.worker | quote }}
+            restartPolicy: Always
+            command: [node, /usr/local/bin/gh-app-token.js, serve]
+            env:
+              - {name: GH_APP_SOCKET, value: /run/gh-app/token.sock}
+            securityContext:
+              runAsUser: 0
+              runAsNonRoot: false
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            volumeMounts:
+              - {name: github-app, mountPath: /etc/github-app, readOnly: true}
+              - {name: gh-app-socket, mountPath: /run/gh-app}
+            resources:
+              requests: {cpu: 10m, memory: 32Mi}
+              limits: {memory: 128Mi}
+          - name: llm-proxy
+            image: {{ .Values.images.worker | quote }}
+            restartPolicy: Always
+            command: [node, /scripts/llm-proxy.js]
+            env:
+              - {name: ALLOWED_MODEL, value: {{ .Values.model | quote }}}
+              - {name: MAX_REQUESTS, value: {{ .Values.maxModelCalls | quote }}}
+              - name: OPENROUTER_API_KEY
+                valueFrom:
+                  secretKeyRef: {name: {{ .Values.openrouter.secretName }}, key: OPENROUTER_API_KEY}
+            securityContext:
+              # Its own uid: the key in its environment is unreadable to the others.
+              runAsUser: 1001
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            volumeMounts:
+              - {name: scripts, mountPath: /scripts, readOnly: true}
+            resources:
+              requests: {cpu: 10m, memory: 32Mi}
+              limits: {memory: 128Mi}
+          - name: fetch
+            image: {{ .Values.images.worker | quote }}
+            command: [/bin/sh, /scripts/fetch.sh]
+            env:
+              - {name: NATS_URL, value: {{ .Values.nats.url | quote }}}
+              - {name: TASK_STREAM, value: {{ .Values.nats.stream | quote }}}
+              - {name: TASK_CONSUMER, value: {{ .Values.nats.consumer | quote }}}
+              - {name: TRIGGER, value: {{ .Values.trigger | quote }}}
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            volumeMounts:
+              - {name: scripts, mountPath: /scripts, readOnly: true}
+              - {name: task, mountPath: /task}
+              - {name: meta, mountPath: /meta}
+              - {name: gh-app-socket, mountPath: /run/gh-app}
+              - {name: nats-ca, mountPath: /etc/nats-ca, readOnly: true}
+              - {name: nats-client, mountPath: /etc/nats-client, readOnly: true}
+            resources:
+              requests: {cpu: 50m, memory: 64Mi}
+              limits: {memory: 512Mi}
+          - name: agent
+            image: {{ .Values.images.agent | quote }}
+            command: [/bin/sh, /scripts/agent.sh]
+            env:
+              - {name: TASK_TIMEOUT, value: {{ .Values.taskTimeout | quote }}}
+              - {name: PROXY_URL, value: "http://127.0.0.1:8099"}
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            volumeMounts:
+              - {name: scripts, mountPath: /scripts, readOnly: true}
+              - {name: config, mountPath: /etc/opencode, readOnly: true}
+              - {name: task, mountPath: /task}
+              - {name: out, mountPath: /out}
+            resources:
+              requests: {cpu: 250m, memory: 512Mi}
+              limits: {memory: 1536Mi}
+        containers:
+          - name: publish
+            image: {{ .Values.images.worker | quote }}
+            command: [/bin/sh, /scripts/publish.sh]
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            volumeMounts:
+              - {name: scripts, mountPath: /scripts, readOnly: true}
+              - {name: meta, mountPath: /meta, readOnly: true}
+              - {name: out, mountPath: /out, readOnly: true}
+              - {name: gh-app-socket, mountPath: /run/gh-app}
+            resources:
+              requests: {cpu: 10m, memory: 32Mi}
+              limits: {memory: 256Mi}
+        volumes:
+          - name: scripts
+            configMap: {name: opencode-scripts}
+          - name: config
+            configMap: {name: opencode-config}
+          - name: task
+            emptyDir: {sizeLimit: 1Gi}
+          - name: meta
+            emptyDir: {sizeLimit: 1Mi}
+          - name: out
+            emptyDir: {sizeLimit: 50Mi}
+          - name: gh-app-socket
+            emptyDir: {}
+          - name: github-app
+            secret:
+              secretName: {{ .Values.githubAppSecret }}
+              defaultMode: 0400
+          - name: nats-ca
+            secret:
+              secretName: {{ .Values.nats.caSecret }}
+              items:
+                - {key: ca-cert, path: ca-cert}
+          - name: nats-client
+            secret:
+              secretName: {{ .Values.nats.clientSecret }}
+  pollingInterval: 15
+  minReplicaCount: 0
+  maxReplicaCount: {{ .Values.maxReplicaCount }}
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 5
+  triggers:
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: {{ .Values.nats.monitoring | quote }}
+        account: "js"
+        stream: {{ .Values.nats.stream | quote }}
+        consumer: {{ .Values.nats.consumer | quote }}
+        lagThreshold: "1"
+        activationLagThreshold: "0"

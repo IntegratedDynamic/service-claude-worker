@@ -4,3 +4,9 @@ description: Event-driven headless Claude worker (GitHub webhook to Argo Events 
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+dependencies:
+  # PoC #46, off by default: poc/opencode/README.md.
+  - name: opencode
+    version: 0.1.0
+    repository: file://../poc/opencode/chart
+    condition: opencode.enabled

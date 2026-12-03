@@ -1,0 +1,42 @@
+# The parent chart turns this on with opencode.enabled. Read ../README.md first.
+
+trigger: /opencode
+
+# OpenRouter model id. The llm-proxy refuses any other.
+model: openrouter/auto
+# Model calls allowed for one task.
+maxModelCalls: 40
+# Seconds the agent may run; activeDeadlineSeconds of the Job stays above it.
+taskTimeout: 900
+maxReplicaCount: 1
+
+images:
+  # fetch, publish, llm-proxy and gh-app-token: the existing worker image.
+  worker: ghcr.io/integrateddynamic/service-claude-worker:latest
+  agent: ghcr.io/integrateddynamic/service-claude-worker-opencode:latest
+  natsBox: natsio/nats-box:0.14.5
+
+# The existing event pipeline, reused: same stream, its own consumer.
+nats:
+  url: nats://eventbus-default-js-svc.service-claude-worker.svc:4222
+  monitoring: eventbus-default-js-svc.service-claude-worker.svc:8222
+  subject: default.github.claude-worker
+  stream: default
+  consumer: opencode-worker
+  caSecret: eventbus-default-js-server
+  clientSecret: eventbus-default-js-client-auth
+
+# Secrets of the parent chart.
+githubAppSecret: service-claude-worker-github-app
+secretStore: openbao-app
+
+# Same key as the kagent PoC (infrastructure: policy service-claude-worker-read).
+openrouter:
+  openbaoPath: apps/kagent/openrouter
+  secretName: opencode-openrouter
+
+# CiliumNetworkPolicy: the only hosts a task pod may reach outside the namespace.
+egressHosts:
+  - github.com
+  - api.github.com
+  - openrouter.ai
