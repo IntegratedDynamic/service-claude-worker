@@ -1,4 +1,4 @@
-# GitHub App credentials of the worker (kv/apps/service-claude-worker/credentials,
+# GitHub App credentials of the worker (kv/apps/service-claude-worker/claude-worker-github-app,
 # infra repo 11-secrets/openbao/managed): app-id, installation-id, PEM key. Mounted
 # only in the gh-app-token sidecar of the Job (native sidecar, root, mode 0400).
 apiVersion: external-secrets.io/v1

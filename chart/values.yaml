@@ -36,9 +36,9 @@ claude:
   openbaoPath: apps/service-claude-worker/claude
   secretName: service-claude-worker-claude
 
-# GitHub App of the worker (infra: kv/apps/service-claude-worker/credentials).
+# GitHub App of the worker (infra: kv/apps/service-claude-worker/claude-worker-github-app).
 githubApp:
-  openbaoPath: apps/service-claude-worker/credentials
+  openbaoPath: apps/service-claude-worker/claude-worker-github-app
   secretName: service-claude-worker-github-app
 
 # Maximum parallel Jobs (one task = one Job).
