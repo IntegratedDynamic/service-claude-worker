@@ -17,6 +17,9 @@ spec:
     template:
       spec:
         restartPolicy: Never
+        # Claude gets no Kubernetes token: the namespace's `default` token also
+        # logs in to OpenBao and would read the App key it must never see.
+        automountServiceAccountToken: false
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
