@@ -1,4 +1,4 @@
-# Claude login of the worker Jobs (kv/apps/service-claude-worker/claude, written by hand
+# Claude login of the worker Jobs (kv/apps/claude, written by hand
 # from `claude setup-token`, infra repo policy service-claude-worker-read). Key
 # CLAUDE_CODE_OAUTH_TOKEN. Read by the Jobs through envFrom (the secret is optional there).
 apiVersion: external-secrets.io/v1

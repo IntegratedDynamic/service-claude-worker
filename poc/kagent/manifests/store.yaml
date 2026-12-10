@@ -1,6 +1,6 @@
 # The kagent namespace reads its OpenRouter key through its own SecretStore: it logs in to
 # OpenBao with its ServiceAccount and the role `kagent` (infra: 11-secrets/openbao/managed),
-# which reads kv/apps/kagent/openrouter only.
+# which reads kv/apps/openrouter only.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
