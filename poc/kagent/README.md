@@ -15,7 +15,7 @@ existante. Voir `docs/AGENT_FRAMEWORK_EVALUATION.md`.
 ## Prérequis
 
 - Un cluster de **test** avec Argo CD et ESO. Le `SecretStore` `openbao-app` et son ServiceAccount `eso-kagent` sont dans `manifests/store.yaml`.
-- Dans OpenBao, `kv/apps/kagent/openrouter` avec la propriété `OPENROUTER_API_KEY`
+- Dans OpenBao, `kv/apps/openrouter` avec la propriété `OPENROUTER_API_KEY`
   (à créer côté infra, pas dans ce repo).
 - Chart `1.0.1` (vérifier la dernière stable). Le PoC n'active pas l'Agent Substrate.
   La doc 1.x demande PostgreSQL : **(à vérifier)** si le chart en embarque une par défaut,

@@ -33,12 +33,12 @@ worker:
 
 # Secret holding CLAUDE_CODE_OAUTH_TOKEN (setup-token, issue #4). Created by ESO later.
 claude:
-  openbaoPath: apps/service-claude-worker/claude
+  openbaoPath: apps/claude
   secretName: service-claude-worker-claude
 
-# GitHub App of the worker (infra: kv/apps/service-claude-worker/claude-worker-github-app).
+# GitHub App of the worker (infra: kv/apps/claude-worker-github-app).
 githubApp:
-  openbaoPath: apps/service-claude-worker/claude-worker-github-app
+  openbaoPath: apps/claude-worker-github-app
   secretName: service-claude-worker-github-app
 
 # Maximum parallel Jobs (one task = one Job).
